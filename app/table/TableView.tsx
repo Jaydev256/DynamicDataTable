@@ -9,6 +9,7 @@ import {
   GridRowModes,
   GridToolbarContainer,
   GridActionsCellItem,
+  GridColumnVisibilityModel,
 } from "@mui/x-data-grid";
 import {
   Button,
@@ -49,8 +50,13 @@ const modalStyle = {
   p: 4,
 };
 
+interface EditToolbarProps{
+  handleSaveAll:()=>void;
+  handleCancelAll:()=>void;
+}
+
 // 🧰 Custom Toolbar
-function EditToolbar({ handleSaveAll, handleCancelAll }: any) {
+function EditToolbar({ handleSaveAll, handleCancelAll }: EditToolbarProps) {
   return (
     <GridToolbarContainer>
       <Button onClick={handleSaveAll} startIcon={<SaveIcon />} color="success">
@@ -191,14 +197,20 @@ export default function TableView() {
   }, [columnVisibilityModel]);
 
   // 📥 Import CSV
+  interface CsvRow{
+    name:string;
+    emal:string;
+    age:number;
+    role:string;
+  }
   const handleCSVImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    Papa.parse(file, {
+    Papa.parse<CsvRow>(file, {
       header: true,
       skipEmptyLines: true,
       complete: (res) => {
-        const parsed = res.data as any[];
+        const parsed = res.data ;
         const newRows = parsed.map((r, i) => ({ id: i + 1, ...r }));
         setRows(newRows);
       },
@@ -206,15 +218,21 @@ export default function TableView() {
   };
 
   // 📤 Export CSV
-  const handleCSVExport = () => {
+  const handleCSVExport = () =>
+    {
     const visibleCols = columns.filter(
       (c) => c.field !== "actions" && columnVisibilityModel[c.field] !== false
     );
     const headers = visibleCols.map((c) => c.headerName);
     const fields = visibleCols.map((c) => c.field);
-    const csv = [headers.join(",")].concat(
-      rows.map((r) => fields.map((f) => JSON.stringify((r as any)[f] ?? "")).join(","))
-    ).join("\n");
+    
+    const csv = [headers.join(",")]
+    .concat(
+      rows.map((r) =>
+         fields.map((f) => JSON.stringify(r[f] ?? "")).join(",")
+    )
+    )
+    .join("\n");
 
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
@@ -304,10 +322,8 @@ export default function TableView() {
             columnVisibilityModel={columnVisibilityModel}
             onColumnVisibilityModelChange={setColumnVisibilityModel}
             disableRowSelectionOnClick
-            experimentalFeatures={{ newEditingApi: true }}
             pagination
             pageSizeOptions={[5, 10, 25]}
-            columnReordering
           />
         </Box>
 
@@ -322,9 +338,9 @@ export default function TableView() {
                 key={col.field}
                 control={
                   <Checkbox
-                    checked={(columnVisibilityModel as any)[col.field] !== false}
+                    checked={(columnVisibilityModel)[col.field] !== false}
                     onChange={(e) =>
-                      setColumnVisibilityModel((prev: any) => ({
+                      setColumnVisibilityModel((prev:GridColumnVisibilityModel) => ({
                         ...prev,
                         [col.field]: e.target.checked,
                       }))
